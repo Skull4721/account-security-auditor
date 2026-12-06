@@ -1,0 +1,16 @@
+# Copy to asa.toml and pass with: asa audit --config asa.toml ...
+# Command-line options override these values.
+[audit]
+stale_days = 90                    # no logon for this many days = dormant
+never_logon_grace_days = 30        # new accounts get this long before "never logged on" fires
+max_password_age_days = 365
+admin_max_password_age_days = 180
+max_admins = 5                     # accounts allowed in Domain/Enterprise/Schema Admins + Administrators
+day_first_dates = false            # true if your exports use dd/mm/yyyy
+
+# Use your domain's names if they are localised.
+privileged_groups = ["Domain Admins", "Enterprise Admins", "Administrators", "Schema Admins", "Account Operators", "Backup Operators"]
+admin_groups = ["Domain Admins", "Enterprise Admins", "Administrators", "Schema Admins"]
+
+# Usernames that start with these are treated as service accounts (also: any account with an SPN).
+service_account_prefixes = ["svc", "sa-", "sa_", "srv-", "srv_", "service", "app-", "app_", "gmsa"]

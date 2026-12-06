@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Account Security Audit &middot; 2026-12-05</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1d2433; --muted: #5b6475; --line: #e3e6eb;
+    --critical: #b42318; --critical-bg: #fde8e7;
+    --high: #c2410c; --high-bg: #ffedd5;
+    --medium: #a16207; --medium-bg: #fef6d8;
+    --low: #475569; --low-bg: #eef1f5;
+    --ok: #15803d; --ok-bg: #e7f6ec;
+    --accent: #1f4e8c;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; }
+  header.top { background: #17233a; color: #fff; padding: 28px 0 24px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top h1 { margin: 0 0 4px; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+  header.top .meta { color: #b9c3d6; font-size: 14px; }
+  header.top .meta span + span::before { content: "\00b7"; margin: 0 8px; }
+  main { padding: 28px 0 48px; }
+  h2 { font-size: 19px; margin: 32px 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
+  .summary { display: grid; grid-template-columns: 230px 1fr; gap: 20px; }
+  .score { align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .ring { --pct: 0; --col: var(--ok); width: 148px; height: 148px; border-radius: 50%;
+          background: conic-gradient(var(--col) calc(var(--pct) * 1%), #e8ebf0 0);
+          display: grid; place-items: center; }
+  .ring > div { width: 118px; height: 118px; border-radius: 50%; background: var(--card);
+                display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring b { font-size: 40px; line-height: 1; }
+  .ring small { color: var(--muted); font-size: 12px; }
+  .rating { margin-top: 12px; font-weight: 650; font-size: 16px; }
+  .score p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { border-radius: 8px; padding: 12px 14px; border: 1px solid var(--line); }
+  .tile b { display: block; font-size: 28px; line-height: 1.1; }
+  .tile span { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .tile.critical { background: var(--critical-bg); color: var(--critical); border-color: #f6c6c2; }
+  .tile.high { background: var(--high-bg); color: var(--high); border-color: #fbd3ac; }
+  .tile.medium { background: var(--medium-bg); color: var(--medium); border-color: #f3e2a6; }
+  .tile.low { background: var(--low-bg); color: var(--low); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0 4px; color: var(--muted); font-size: 14px; }
+  .stats b { color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+       font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #fafbfc;
+       position: sticky; top: 0; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td code, .acct { font-family: var(--mono); font-size: 13px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+           padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.critical { background: var(--critical); color: #fff; }
+  .badge.high { background: var(--high); color: #fff; }
+  .badge.medium { background: var(--medium-bg); color: var(--medium); border: 1px solid #ecd58a; }
+  .badge.low { background: var(--low-bg); color: var(--low); border: 1px solid #d5dbe4; }
+  .cis { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+  .check { margin-top: 16px; padding: 0; overflow: hidden; border-left: 4px solid var(--low); }
+  .check.critical { border-left-color: var(--critical); }
+  .check.high { border-left-color: var(--high); }
+  .check.medium { border-left-color: #d4a72c; }
+  .check > .head { padding: 16px 22px 4px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .check > .head h3 { margin: 0; font-size: 17px; flex: 1 1 auto; }
+  .check > .head .count { color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .explain { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 8px 22px 14px; }
+  .explain h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .explain p { margin: 0; font-size: 14px; }
+  .affected { max-height: 340px; overflow: auto; border-top: 1px solid var(--line); }
+  details.ps { border-top: 1px solid var(--line); background: #fbfcfd; }
+  details.ps summary { cursor: pointer; padding: 10px 22px; font-weight: 600; font-size: 14px; color: var(--accent); }
+  details.ps .body { padding: 0 22px 16px; }
+  details.ps .note { font-size: 13px; color: var(--muted); margin: 0; }
+  pre { margin: 0; background: #111827; color: #e5e7eb; padding: 12px 14px; border-radius: 8px; overflow: auto;
+        font: 12.5px/1.5 var(--mono); max-height: 260px; white-space: pre; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+  .copy { flex: none; font: inherit; font-size: 12px; border: 1px solid var(--line); background: #fff;
+          border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  .copy:hover { border-color: var(--accent); color: var(--accent); }
+  ul.plain { margin: 0; padding-left: 18px; }
+  ul.plain li { margin: 2px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .muted { color: var(--muted); }
+  .ok { color: var(--ok); font-weight: 600; }
+  footer { color: var(--muted); font-size: 13px; padding: 24px 0 40px; border-top: 1px solid var(--line); }
+  @media (max-width: 820px) {
+    .summary, .explain, .two { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media print {
+    body { background: #fff; }
+    header.top { background: #fff; color: var(--ink); border-bottom: 2px solid var(--ink); }
+    header.top .meta { color: var(--muted); }
+    .affected, pre { max-height: none; overflow: visible; }
+    details.ps:not([open]) { display: none; }
+    .copy { display: none; }
+    .check { break-inside: avoid-page; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Account Security Audit</h1>
+    <div class="meta">
+      <span>As of December 5, 2026</span>
+<span>Generated 2026-12-05 21:51</span>      <span>account-security-auditor v1.0.0</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="summary-h">
+    <h2 id="summary-h" style="margin-top:0">Executive summary</h2>
+    <div class="summary">
+      <div class="card score">
+        <div class="ring" style="--pct: 89; --col: var(--critical)" role="img"
+             aria-label="Risk score 89 out of 100">
+          <div><b>89</b><small>of 100</small></div>
+        </div>
+        <div class="rating" style="color: var(--critical)">Severe risk</div>
+        <p>Higher is worse</p>
+      </div>
+      <div class="card">
+        <div class="tiles">
+          <div class="tile critical"><b>9</b><span>Critical</span></div>
+          <div class="tile high"><b>56</b><span>High</span></div>
+          <div class="tile medium"><b>55</b><span>Medium</span></div>
+          <div class="tile low"><b>24</b><span>Low</span></div>
+        </div>
+        <div class="stats">
+          <div><b>300</b> AD accounts reviewed (284 enabled)</div>
+<div><b>267</b> Entra ID users</div><div><b>264</b> HR roster entries</div>          <div><b>16</b> of 16 checks found issues</div>
+        </div>
+        <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Fix in this order</h4>
+        <table>
+          <thead><tr><th>Severity</th><th>Issue</th><th style="text-align:right">Affected</th><th>CIS v8</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td><a href="#not-on-hr-roster">Enabled accounts with no active employee on the HR roster</a></td>
+              <td class="num">20</td>
+              <td><span class="cis" title="Establish an Access Revoking Process">6.2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td><a href="#description-secret">Passwords or secrets written in the Description field</a></td>
+              <td class="num">4</td>
+              <td><span class="cis" title="Configure Data Access Control Lists">3.3</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td><a href="#kerberoastable">Kerberoastable accounts (user accounts with an SPN)</a></td>
+              <td class="num">4</td>
+              <td><span class="cis" title="Establish and Maintain an Inventory of Service Accounts">5.5</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td><a href="#entra-admin-no-mfa">Entra ID admins without MFA registered</a></td>
+              <td class="num">2</td>
+              <td><span class="cis" title="Require MFA for Administrative Access">6.5</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#stale-logon">Enabled accounts with no logon in 90+ days</a></td>
+              <td class="num">28</td>
+              <td><span class="cis" title="Disable Dormant Accounts">5.3</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#entra-user-no-mfa">Entra ID users without MFA registered</a></td>
+              <td class="num">21</td>
+              <td><span class="cis" title="Require MFA for Externally-Exposed Applications">6.3</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#password-never-expires">Passwords set to never expire</a></td>
+              <td class="num">11</td>
+              <td><span class="cis" title="Use Unique Passwords">5.2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#generic-account">Generic or shared account names</a></td>
+              <td class="num">9</td>
+              <td><span class="cis" title="Manage Default Accounts on Enterprise Assets and Software">4.7</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#admin-old-password">Privileged accounts with old passwords</a></td>
+              <td class="num">6</td>
+              <td><span class="cis" title="Use Unique Passwords">5.2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#password-not-required">Accounts allowed to have an empty password</a></td>
+              <td class="num">2</td>
+              <td><span class="cis" title="Use Unique Passwords">5.2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td><a href="#unconstrained-delegation">User accounts trusted for unconstrained delegation</a></td>
+              <td class="num">1</td>
+              <td><span class="cis" title="Establish and Maintain a Secure Configuration Process">4.1</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td><a href="#never-logged-on">Accounts never logged on and older than 30 days</a></td>
+              <td class="num">6</td>
+              <td><span class="cis" title="Disable Dormant Accounts">5.3</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td><a href="#expired-enabled">Expired accounts that are still enabled</a></td>
+              <td class="num">4</td>
+              <td><span class="cis" title="Establish an Access Revoking Process">6.2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td><a href="#too-many-admins">Too many accounts with domain admin rights</a></td>
+              <td class="num">1</td>
+              <td><span class="cis" title="Restrict Administrator Privileges to Dedicated Administrator Accounts">5.4</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td><a href="#disabled-privileged">Disabled accounts still in privileged groups</a></td>
+              <td class="num">1</td>
+              <td><span class="cis" title="Establish an Access Revoking Process">6.2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td><a href="#password-too-old">Passwords older than the policy allows</a></td>
+              <td class="num">24</td>
+              <td><span class="cis" title="Use Unique Passwords">5.2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="findings-h">
+    <h2 id="findings-h">Findings</h2>
+    <article class="card check critical" id="not-on-hr-roster">
+      <div class="head">
+        <span class="badge critical">Critical</span>
+        <h3>Enabled accounts with no active employee on the HR roster</h3>
+        <span class="count">20 affected</span>
+        <span class="cis">CIS v8 6.2 &middot; Establish an Access Revoking Process</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These enabled accounts do not match an active person on the HR roster by employee ID,
+username or email. Most often they belong to people who left and were never offboarded,
+which means a former employee may still be able to sign in. Separate admin accounts
+(adm-jsmith, jsmith.admin) are matched through their owner&#39;s username. Service,
+built-in and generic accounts are covered by other checks and are left out here.</p></div>
+        <div><h4>How to fix</h4><p>Send the list to HR and each account&#39;s manager to confirm. Disable accounts for people
+who have left. Fix the joiner/mover/leaver process so HR terminations trigger account
+disablement the same day, and fill in employeeID in AD so future matches are exact.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">adm-dflores</td>
+              <td>Admin account of &#39;dflores&#39;. HR roster lists Diego Flores as no longer active. Last logon 2026-06-26 (162 days ago). Member of Domain Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">helpdesk.lead</td>
+              <td>No match on the HR roster. Last logon 2026-12-05 (today). Member of Account Operators.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">asanchez</td>
+              <td>HR roster lists Anthony Sanchez as no longer active. Last logon 2026-07-09 (149 days ago). Manager: Kenneth Haddad.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">bmartinez</td>
+              <td>No match on the HR roster. Last logon 2026-11-11 (24 days ago). Manager: Emily Patel.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">bnelson</td>
+              <td>HR roster lists Brian Nelson as no longer active. Last logon 2025-11-25 (375 days ago). Manager: Anthony Rivera.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">dlewis</td>
+              <td>No match on the HR roster. Last logon 2026-10-30 (36 days ago). Manager: Sandra Anderson.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">gsingh</td>
+              <td>HR roster lists Gary Singh as no longer active. Last logon 2026-10-05 (61 days ago). Manager: Anthony Rivera.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jfischer</td>
+              <td>HR roster lists Jennifer Fischer as no longer active. Last logon 2026-05-27 (192 days ago). Manager: Kenneth Haddad.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jharris</td>
+              <td>HR roster lists Joseph Harris as no longer active. Last logon 2026-03-22 (258 days ago). Manager: Emily Patel.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jlarsen</td>
+              <td>HR roster lists Joseph Larsen as no longer active. Last logon 2026-05-15 (204 days ago). Manager: Kenneth Haddad.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">kfischer</td>
+              <td>No match on the HR roster. Last logon 2025-07-27 (496 days ago). Manager: Anthony Rivera.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">khernandez</td>
+              <td>HR roster lists Kenneth Hernandez as no longer active. Last logon 2025-11-23 (377 days ago). Manager: Brian Wilson.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">kmartinez</td>
+              <td>No match on the HR roster. Last logon 2025-05-18 (566 days ago). Manager: Brian Wilson.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">kmoore</td>
+              <td>HR roster lists Karen Moore as no longer active. Last logon 2026-09-02 (94 days ago). Manager: Anthony Rivera.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">mdavis</td>
+              <td>HR roster lists Mary Davis as no longer active. Last logon 2026-01-22 (317 days ago). Manager: Daniel Hall.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">mflores</td>
+              <td>No match on the HR roster. Last logon 2026-11-04 (31 days ago). Manager: Kenneth Haddad.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">nlewis</td>
+              <td>No match on the HR roster. Last logon 2025-11-11 (389 days ago). Manager: Daniel White.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">sjones</td>
+              <td>No match on the HR roster. Last logon 2025-09-09 (452 days ago). Manager: Emily Patel.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">snovak</td>
+              <td>HR roster lists Steven Novak as no longer active. Last logon 2025-10-13 (418 days ago). Manager: Daniel White.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">spatel</td>
+              <td>No match on the HR roster. Last logon 2026-11-23 (12 days ago). Manager: Brian Wilson.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (20)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-not-on-hr-roster">Copy</button>
+          </div>
+          <pre id="ps-not-on-hr-roster">Disable-ADAccount -Identity &#39;adm-dflores&#39; -WhatIf
+Disable-ADAccount -Identity &#39;helpdesk.lead&#39; -WhatIf
+Disable-ADAccount -Identity &#39;asanchez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;bmartinez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;bnelson&#39; -WhatIf
+Disable-ADAccount -Identity &#39;dlewis&#39; -WhatIf
+Disable-ADAccount -Identity &#39;gsingh&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jfischer&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jharris&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jlarsen&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kfischer&#39; -WhatIf
+Disable-ADAccount -Identity &#39;khernandez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kmartinez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kmoore&#39; -WhatIf
+Disable-ADAccount -Identity &#39;mdavis&#39; -WhatIf
+Disable-ADAccount -Identity &#39;mflores&#39; -WhatIf
+Disable-ADAccount -Identity &#39;nlewis&#39; -WhatIf
+Disable-ADAccount -Identity &#39;sjones&#39; -WhatIf
+Disable-ADAccount -Identity &#39;snovak&#39; -WhatIf
+Disable-ADAccount -Identity &#39;spatel&#39; -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check critical" id="description-secret">
+      <div class="head">
+        <span class="badge critical">Critical</span>
+        <h3>Passwords or secrets written in the Description field</h3>
+        <span class="count">4 affected</span>
+        <span class="cis">CIS v8 3.3 &middot; Configure Data Access Control Lists</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>The Description attribute can be read by every authenticated user in the domain, so a
+password typed there is effectively published to the whole company and to any attacker
+with a foothold. The values are redacted in this report.</p></div>
+        <div><h4>How to fix</h4><p>Clear the Description, then treat the password as compromised: reset it (and anything
+else that shared it). Store credentials in a password manager or vault, never in
+directory attributes.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">frontdesk</td>
+              <td>Description: “Front desk shared login - password [REDACTED]”.</td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">jwalker</td>
+              <td>Description: “New hire - initial pw [REDACTED]”.</td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">svc_sql</td>
+              <td>Description: “SQL Server service - pw: [REDACTED]”.</td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">temp01</td>
+              <td>Description: “Temp password: [REDACTED]”.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (4)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-description-secret">Copy</button>
+          </div>
+          <pre id="ps-description-secret">Set-ADUser -Identity &#39;frontdesk&#39; -Clear description -WhatIf
+Set-ADUser -Identity &#39;frontdesk&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;jwalker&#39; -Clear description -WhatIf
+Set-ADUser -Identity &#39;jwalker&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_sql&#39; -Clear description -WhatIf
+Set-ADUser -Identity &#39;svc_sql&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;temp01&#39; -Clear description -WhatIf
+Set-ADUser -Identity &#39;temp01&#39; -ChangePasswordAtLogon $true -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check critical" id="kerberoastable">
+      <div class="head">
+        <span class="badge critical">Critical</span>
+        <h3>Kerberoastable accounts (user accounts with an SPN)</h3>
+        <span class="count">4 affected</span>
+        <span class="cis">CIS v8 5.5 &middot; Establish and Maintain an Inventory of Service Accounts</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>Any domain user can request a Kerberos service ticket for an account that has a Service
+Principal Name, and that ticket is encrypted with the account&#39;s password. An attacker
+can take it offline and guess the password at billions of tries per second
+(&#34;Kerberoasting&#34;). Human-chosen service passwords often fall in minutes. If the account
+is also an admin, cracking it gives the attacker the domain.</p></div>
+        <div><h4>How to fix</h4><p>Inventory every service account with an owner. Move to group Managed Service Accounts
+(gMSA), which use 120-character random passwords. Otherwise use a 25+ character random
+password, enable AES encryption for the account, and remove it from admin groups;
+services almost never need Domain Admin. Remove SPNs that are no longer used.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">svc_sharepoint</td>
+              <td>SPN: HTTP/intranet.corp.example.com, HTTP/intranet. Password age 935 days. Member of Domain Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_sql</td>
+              <td>SPN: MSSQLSvc/sql01.corp.example.com:1433, MSSQLSvc/sql01.corp.example.com. Password age 1524 days.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_web</td>
+              <td>SPN: HTTP/portal.corp.example.com. Password age 712 days.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_xray</td>
+              <td>SPN: HTTP/pacs01.corp.example.com. Password age 65 days.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (4)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-kerberoastable">Copy</button>
+          </div>
+          <pre id="ps-kerberoastable">setspn -L &#39;svc_sharepoint&#39;
+setspn -L &#39;svc_sql&#39;
+setspn -L &#39;svc_web&#39;
+setspn -L &#39;svc_xray&#39;</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check critical" id="entra-admin-no-mfa">
+      <div class="head">
+        <span class="badge critical">Critical</span>
+        <h3>Entra ID admins without MFA registered</h3>
+        <span class="count">2 affected</span>
+        <span class="cis">CIS v8 6.5 &middot; Require MFA for Administrative Access</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These accounts hold an Entra ID admin role but have no multi-factor method registered,
+so a phished or guessed password is enough to take over the tenant: mailboxes, users,
+and often the on-premises domain through sync.</p></div>
+        <div><h4>How to fix</h4><p>Have each admin register a phishing-resistant method (FIDO2 key, Windows Hello for
+Business or Microsoft Authenticator passkey) today. Enforce it with a Conditional Access
+policy that requires MFA for all directory roles, and keep two excluded, monitored
+break-glass accounts.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">admin-legacy@example.onmicrosoft.com</td>
+              <td>Admin role holder with no MFA method registered (Admin Legacy).</td>
+            </tr>
+            <tr>
+              <td><span class="badge critical">Critical</span></td>
+              <td class="acct">admin-pmartinez@example.onmicrosoft.com</td>
+              <td>Admin role holder with no MFA method registered (Admin Pmartinez).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (2)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-entra-admin-no-mfa">Copy</button>
+          </div>
+          <pre id="ps-entra-admin-no-mfa">Get-MgUserAuthenticationMethod -UserId &#39;admin-legacy@example.onmicrosoft.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;admin-pmartinez@example.onmicrosoft.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="stale-logon">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>Enabled accounts with no logon in 90+ days</h3>
+        <span class="count">28 affected</span>
+        <span class="cis">CIS v8 5.3 &middot; Disable Dormant Accounts</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These accounts are switched on but nobody has signed in with them for a long time.
+Unused accounts are a favourite target: if the password leaks, nobody notices the
+login because nobody is using the account. LastLogonDate comes from the replicated
+lastLogonTimestamp attribute, which can lag the real last logon by up to about 14 days.</p></div>
+        <div><h4>How to fix</h4><p>Confirm with the account&#39;s manager that it is no longer needed, then disable it and
+move it to a &#34;Disabled Users&#34; OU. Delete it after your retention period. Review the
+list monthly, or use Search-ADAccount -AccountInactive in a scheduled report.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">adm-dflores</td>
+              <td>Last logon 2026-06-26 (162 days ago). Member of Domain Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">agonzalez</td>
+              <td>Last logon 2026-07-19 (139 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">aramirez</td>
+              <td>Last logon 2025-10-07 (424 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">asanchez</td>
+              <td>Last logon 2026-07-09 (149 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">bnelson</td>
+              <td>Last logon 2025-11-25 (375 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">ctorres</td>
+              <td>Last logon 2025-09-08 (453 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">dbrown</td>
+              <td>Last logon 2025-10-31 (400 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">ggonzalez</td>
+              <td>Last logon 2026-06-13 (175 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">jfischer</td>
+              <td>Last logon 2026-05-27 (192 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">jharris</td>
+              <td>Last logon 2026-03-22 (258 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">jlarsen</td>
+              <td>Last logon 2026-05-15 (204 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">kfischer</td>
+              <td>Last logon 2025-07-27 (496 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">khernandez</td>
+              <td>Last logon 2025-11-23 (377 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">kjones</td>
+              <td>Last logon 2026-06-20 (168 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">kmartinez</td>
+              <td>Last logon 2025-05-18 (566 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">kmiller</td>
+              <td>Last logon 2026-03-28 (252 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">kmoore</td>
+              <td>Last logon 2026-09-02 (94 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">lwalker</td>
+              <td>Last logon 2025-11-24 (376 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">mdavis</td>
+              <td>Last logon 2026-01-22 (317 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">nlewis</td>
+              <td>Last logon 2025-11-11 (389 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">pgreen</td>
+              <td>Last logon 2025-10-28 (403 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">sjones</td>
+              <td>Last logon 2025-09-09 (452 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">snovak</td>
+              <td>Last logon 2025-10-13 (418 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">sramirez</td>
+              <td>Last logon 2026-07-02 (156 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">svc_oldcrm</td>
+              <td>Last logon 2025-10-04 (427 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">test</td>
+              <td>Last logon 2026-04-23 (226 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">tflores</td>
+              <td>Last logon 2025-11-22 (378 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">training</td>
+              <td>Last logon 2026-08-04 (123 days ago).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (28)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-stale-logon">Copy</button>
+          </div>
+          <pre id="ps-stale-logon">Disable-ADAccount -Identity &#39;adm-dflores&#39; -WhatIf
+Disable-ADAccount -Identity &#39;agonzalez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;aramirez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;asanchez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;bnelson&#39; -WhatIf
+Disable-ADAccount -Identity &#39;ctorres&#39; -WhatIf
+Disable-ADAccount -Identity &#39;dbrown&#39; -WhatIf
+Disable-ADAccount -Identity &#39;ggonzalez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jfischer&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jharris&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jlarsen&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kfischer&#39; -WhatIf
+Disable-ADAccount -Identity &#39;khernandez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kjones&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kmartinez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kmiller&#39; -WhatIf
+Disable-ADAccount -Identity &#39;kmoore&#39; -WhatIf
+Disable-ADAccount -Identity &#39;lwalker&#39; -WhatIf
+Disable-ADAccount -Identity &#39;mdavis&#39; -WhatIf
+Disable-ADAccount -Identity &#39;nlewis&#39; -WhatIf
+Disable-ADAccount -Identity &#39;pgreen&#39; -WhatIf
+Disable-ADAccount -Identity &#39;sjones&#39; -WhatIf
+Disable-ADAccount -Identity &#39;snovak&#39; -WhatIf
+Disable-ADAccount -Identity &#39;sramirez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;svc_oldcrm&#39; -WhatIf
+Disable-ADAccount -Identity &#39;test&#39; -WhatIf
+Disable-ADAccount -Identity &#39;tflores&#39; -WhatIf
+Disable-ADAccount -Identity &#39;training&#39; -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="entra-user-no-mfa">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>Entra ID users without MFA registered</h3>
+        <span class="count">21 affected</span>
+        <span class="cis">CIS v8 6.3 &middot; Require MFA for Externally-Exposed Applications</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These member accounts have no multi-factor method registered. If MFA is required by
+policy they will be prompted to register at next sign-in, and whoever signs in first
+(possibly an attacker with the password) gets to register their own device.</p></div>
+        <div><h4>How to fix</h4><p>Run a registration campaign (Entra admin center &gt; Protection &gt; Authentication methods &gt;
+Registration campaign) and require MFA for all users through Conditional Access or
+Security Defaults. Block sign-in for accounts that should not be in use.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">aharris@example.com</td>
+              <td>No MFA method registered (Amanda Harris).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">apatel@example.com</td>
+              <td>No MFA method registered (Ana Patel).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">arossi@example.com</td>
+              <td>No MFA method registered (Amanda Rossi).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">gmitchell@example.com</td>
+              <td>No MFA method registered (Gary Mitchell).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jfischer@example.com</td>
+              <td>No MFA method registered (Jennifer Fischer).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jflores@example.com</td>
+              <td>No MFA method registered (Jason Flores).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jlewis2@example.com</td>
+              <td>No MFA method registered (Jennifer Lewis).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">jmitchell@example.com</td>
+              <td>No MFA method registered (James Mitchell).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">lcarter2@example.com</td>
+              <td>No MFA method registered (Linda Carter).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">lnovak@example.com</td>
+              <td>No MFA method registered (Luis Novak).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">lrossi@example.com</td>
+              <td>No MFA method registered (Luis Rossi).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">lsingh@example.com</td>
+              <td>No MFA method registered (Lisa Singh).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">mallen@example.com</td>
+              <td>No MFA method registered (Michelle Allen).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">mcarter@example.com</td>
+              <td>No MFA method registered (Matthew Carter).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">rlopez@example.com</td>
+              <td>No MFA method registered (Richard Lopez).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">rthomas@example.com</td>
+              <td>No MFA method registered (Richard Thomas).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">slopez@example.com</td>
+              <td>No MFA method registered (Sarah Lopez).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">ssanchez@example.com</td>
+              <td>No MFA method registered (Sharon Sanchez).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">swalker4@example.com</td>
+              <td>No MFA method registered (Sandra Walker).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">swilson@example.com</td>
+              <td>No MFA method registered (Susan Wilson).</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">wwalker@example.com</td>
+              <td>No MFA method registered (William Walker).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (21)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-entra-user-no-mfa">Copy</button>
+          </div>
+          <pre id="ps-entra-user-no-mfa">Get-MgUserAuthenticationMethod -UserId &#39;aharris@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;apatel@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;arossi@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;gmitchell@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;jfischer@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;jflores@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;jlewis2@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;jmitchell@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;lcarter2@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;lnovak@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;lrossi@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;lsingh@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;mallen@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;mcarter@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;rlopez@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;rthomas@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;slopez@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;ssanchez@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;swalker4@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;swilson@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}
+Get-MgUserAuthenticationMethod -UserId &#39;wwalker@example.com&#39; | Select-Object Id,@{n=&#39;Type&#39;;e={$_.AdditionalProperties[&#39;@odata.type&#39;]}}</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="password-never-expires">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>Passwords set to never expire</h3>
+        <span class="count">11 affected</span>
+        <span class="cis">CIS v8 5.2 &middot; Use Unique Passwords</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These accounts are exempt from the password expiry policy, so a password set years ago
+(and possibly shared, written down or leaked) still works. On service accounts this is
+common, but those passwords are rarely rotated and are often weak.</p></div>
+        <div><h4>How to fix</h4><p>For people, turn the flag off so the normal policy applies. For service accounts, move
+to a group Managed Service Account (gMSA), which rotates a long random password
+automatically. If that is not possible, use a 25+ character random password stored in
+a password vault and record an owner and rotation date.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">Administrator</td>
+              <td>User account. Password last set 2022-12-15 (1451 days ago). Member of Administrators, Domain Admins, Enterprise Admins, Schema Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_backup</td>
+              <td>Service account; consider a gMSA. Password last set 2025-12-18 (352 days ago). Member of Backup Operators.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_sharepoint</td>
+              <td>Service account; consider a gMSA. Password last set 2024-05-14 (935 days ago). Member of Domain Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">frontdesk</td>
+              <td>User account. Password last set 2024-12-31 (704 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">frontdesk2</td>
+              <td>User account. Password last set 2025-06-27 (526 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">krobinson</td>
+              <td>User account. Password last set 2025-10-15 (416 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">scanner</td>
+              <td>User account. Password last set 2025-01-15 (689 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">svc_oldcrm</td>
+              <td>Service account; consider a gMSA. Password last set 2021-10-18 (1874 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">svc_scan2mail</td>
+              <td>Service account; consider a gMSA. Password last set 2024-02-03 (1036 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">svc_sql</td>
+              <td>Service account; consider a gMSA. Password last set 2022-10-03 (1524 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">svc_web</td>
+              <td>Service account; consider a gMSA. Password last set 2024-12-23 (712 days ago).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (11)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-password-never-expires">Copy</button>
+          </div>
+          <pre id="ps-password-never-expires">Set-ADUser -Identity &#39;Administrator&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;svc_backup&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;svc_sharepoint&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;frontdesk&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;frontdesk2&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;krobinson&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;scanner&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;svc_oldcrm&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;svc_scan2mail&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;svc_sql&#39; -PasswordNeverExpires $false -WhatIf
+Set-ADUser -Identity &#39;svc_web&#39; -PasswordNeverExpires $false -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="generic-account">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>Generic or shared account names</h3>
+        <span class="count">9 affected</span>
+        <span class="cis">CIS v8 4.7 &middot; Manage Default Accounts on Enterprise Assets and Software</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>Accounts like &#34;frontdesk&#34;, &#34;scanner&#34; or &#34;test&#34; are usually shared by several people or
+were created for a one-off job. Nobody owns them, their passwords get passed around, and
+the logs cannot tell you which person did what. Default names like &#34;Administrator&#34;
+are also the first ones attackers try.</p></div>
+        <div><h4>How to fix</h4><p>Give each person their own account. For devices such as scanners, use a dedicated
+service account with only the rights it needs and a strong vaulted password. Disable
+test and temp accounts when the work is done. Rename and disable the built-in
+Administrator and keep a separate, named break-glass account.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">Administrator</td>
+              <td>Name looks generic or shared; last logon 2026-11-28 (7 days ago). Member of Administrators, Domain Admins, Enterprise Admins, Schema Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">frontdesk</td>
+              <td>Name looks generic or shared; last logon 2026-12-04 (1 day ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">frontdesk2</td>
+              <td>Name looks generic or shared; last logon 2026-12-05 (today).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">kiosk-lobby</td>
+              <td>Name looks generic or shared; last logon 2026-12-05 (today).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">scanner</td>
+              <td>Name looks generic or shared; last logon 2026-12-02 (3 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">temp01</td>
+              <td>Name looks generic or shared; last logon 2026-09-28 (68 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">test</td>
+              <td>Name looks generic or shared; last logon 2026-04-23 (226 days ago).</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">test.user</td>
+              <td>Name looks generic or shared; last logon never.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">training</td>
+              <td>Name looks generic or shared; last logon 2026-08-04 (123 days ago).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (9)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-generic-account">Copy</button>
+          </div>
+          <pre id="ps-generic-account">Get-ADUser -Identity &#39;Administrator&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;frontdesk&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;frontdesk2&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;kiosk-lobby&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;scanner&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;temp01&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;test&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;test.user&#39; -Properties LastLogonDate,Description,MemberOf,Manager
+Get-ADUser -Identity &#39;training&#39; -Properties LastLogonDate,Description,MemberOf,Manager</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="admin-old-password">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>Privileged accounts with old passwords</h3>
+        <span class="count">6 affected</span>
+        <span class="cis">CIS v8 5.2 &middot; Use Unique Passwords</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>Privileged accounts should change passwords more often than regular users because a
+single leaked admin password exposes the whole domain. Old admin passwords also tend
+to be ones that were shared during an outage or handed over by someone who left.</p></div>
+        <div><h4>How to fix</h4><p>Reset the password to a long unique passphrase and store it in a vault. Use a
+fine-grained password policy for admin accounts with a shorter maximum age, and
+consider Microsoft LAPS for local admin passwords.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">adm-arivera</td>
+              <td>Password last set 2025-02-14 (659 days ago, admin limit 180). Member of Domain Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">adm-knovak</td>
+              <td>Password last set 2025-08-31 (461 days ago, admin limit 180). Member of Domain Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">Administrator</td>
+              <td>Password last set 2022-12-15 (1451 days ago, admin limit 180). Member of Administrators, Domain Admins, Enterprise Admins, Schema Admins.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">helpdesk.lead</td>
+              <td>Password last set 2026-03-25 (255 days ago, admin limit 180). Member of Account Operators.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_backup</td>
+              <td>Password last set 2025-12-18 (352 days ago, admin limit 180). Member of Backup Operators.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_sharepoint</td>
+              <td>Password last set 2024-05-14 (935 days ago, admin limit 180). Member of Domain Admins.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (6)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-admin-old-password">Copy</button>
+          </div>
+          <pre id="ps-admin-old-password">Set-ADUser -Identity &#39;adm-arivera&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;adm-knovak&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;Administrator&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;helpdesk.lead&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_backup&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_sharepoint&#39; -ChangePasswordAtLogon $true -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="password-not-required">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>Accounts allowed to have an empty password</h3>
+        <span class="count">2 affected</span>
+        <span class="cis">CIS v8 5.2 &middot; Use Unique Passwords</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>PASSWD_NOTREQD lets the account&#39;s password be set to blank regardless of the domain
+password policy. The account may already have an empty password, which means anyone
+who knows the username can sign in. The flag is often left behind by migrations or
+provisioning scripts.</p></div>
+        <div><h4>How to fix</h4><p>Clear the flag, then reset the password so it meets policy. Search for the flag regularly:
+Get-ADUser -Filter &#39;PasswordNotRequired -eq $true&#39;.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">kiosk-lobby</td>
+              <td>PasswordNotRequired is set.</td>
+            </tr>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">shall</td>
+              <td>PasswordNotRequired is set.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (2)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-password-not-required">Copy</button>
+          </div>
+          <pre id="ps-password-not-required">Set-ADUser -Identity &#39;kiosk-lobby&#39; -PasswordNotRequired $false -WhatIf
+Set-ADUser -Identity &#39;kiosk-lobby&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;shall&#39; -PasswordNotRequired $false -WhatIf
+Set-ADUser -Identity &#39;shall&#39; -ChangePasswordAtLogon $true -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check high" id="unconstrained-delegation">
+      <div class="head">
+        <span class="badge high">High</span>
+        <h3>User accounts trusted for unconstrained delegation</h3>
+        <span class="count">1 affected</span>
+        <span class="cis">CIS v8 4.1 &middot; Establish and Maintain a Secure Configuration Process</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>With unconstrained delegation, any user who authenticates to a service running as this
+account hands over a reusable copy of their Kerberos ticket. If the account or its
+server is compromised, the attacker can impersonate everyone who connected, including
+domain admins. Outside domain controllers this setting is almost never needed.</p></div>
+        <div><h4>How to fix</h4><p>Turn off &#34;Trust this user for delegation to any service&#34;. If the application needs
+delegation, use constrained or resource-based constrained delegation to the specific
+services. Add admin accounts to the Protected Users group or mark them &#34;Account is
+sensitive and cannot be delegated&#34;.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge high">High</span></td>
+              <td class="acct">svc_web</td>
+              <td>TrustedForDelegation is set.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (1)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-unconstrained-delegation">Copy</button>
+          </div>
+          <pre id="ps-unconstrained-delegation">Set-ADAccountControl -Identity &#39;svc_web&#39; -TrustedForDelegation $false -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check medium" id="never-logged-on">
+      <div class="head">
+        <span class="badge medium">Medium</span>
+        <h3>Accounts never logged on and older than 30 days</h3>
+        <span class="count">6 affected</span>
+        <span class="cis">CIS v8 5.3 &middot; Disable Dormant Accounts</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These accounts were created weeks ago and have never been used. Often they are
+pre-staged for a hire who never started, or set up for a project that was cancelled.
+They usually still have the initial password someone typed or emailed.</p></div>
+        <div><h4>How to fix</h4><p>Check with HR or the requester whether the account is still needed. If not, disable it.
+If it is, reset the password and set &#34;User must change password at next logon&#34;.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">djohnson</td>
+              <td>Created 2026-07-26 (132 days ago), never logged on.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">eharris</td>
+              <td>Created 2026-10-09 (57 days ago), never logged on.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">jwalker</td>
+              <td>Created 2026-07-03 (155 days ago), never logged on.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">test.user</td>
+              <td>Created 2026-08-27 (100 days ago), never logged on.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">wanderson</td>
+              <td>Created 2026-08-19 (108 days ago), never logged on.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">wwalker</td>
+              <td>Created 2026-09-21 (75 days ago), never logged on.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (6)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-never-logged-on">Copy</button>
+          </div>
+          <pre id="ps-never-logged-on">Disable-ADAccount -Identity &#39;djohnson&#39; -WhatIf
+Disable-ADAccount -Identity &#39;eharris&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jwalker&#39; -WhatIf
+Disable-ADAccount -Identity &#39;test.user&#39; -WhatIf
+Disable-ADAccount -Identity &#39;wanderson&#39; -WhatIf
+Disable-ADAccount -Identity &#39;wwalker&#39; -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check medium" id="expired-enabled">
+      <div class="head">
+        <span class="badge medium">Medium</span>
+        <h3>Expired accounts that are still enabled</h3>
+        <span class="count">4 affected</span>
+        <span class="cis">CIS v8 6.2 &middot; Establish an Access Revoking Process</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>The account&#39;s expiration date has passed, so Windows blocks interactive logons, but the
+account is still enabled. That usually means an offboarding step was missed. Some
+services and tools do not honour the expiry date, and anyone can re-enable access by
+extending the date instead of going through an approval.</p></div>
+        <div><h4>How to fix</h4><p>Disable the account and, if the person or contract has ended, remove its group
+memberships. Make &#34;disable&#34; part of the contractor offboarding checklist, not just
+the expiry date.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">aramirez</td>
+              <td>Expired 2025-10-31 (400 days ago) but still enabled.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">jchen</td>
+              <td>Expired 2026-10-21 (45 days ago) but still enabled.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">snguyen</td>
+              <td>Expired 2026-11-23 (12 days ago) but still enabled.</td>
+            </tr>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">sramirez</td>
+              <td>Expired 2026-07-28 (130 days ago) but still enabled.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (4)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-expired-enabled">Copy</button>
+          </div>
+          <pre id="ps-expired-enabled">Disable-ADAccount -Identity &#39;aramirez&#39; -WhatIf
+Disable-ADAccount -Identity &#39;jchen&#39; -WhatIf
+Disable-ADAccount -Identity &#39;snguyen&#39; -WhatIf
+Disable-ADAccount -Identity &#39;sramirez&#39; -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check medium" id="too-many-admins">
+      <div class="head">
+        <span class="badge medium">Medium</span>
+        <h3>Too many accounts with domain admin rights</h3>
+        <span class="count">1 affected</span>
+        <span class="cis">CIS v8 5.4 &middot; Restrict Administrator Privileges to Dedicated Administrator Accounts</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>Every member of Domain Admins, Enterprise Admins, Schema Admins or the built-in
+Administrators group can take over the whole domain. Each extra member is another
+password that, if stolen, ends the game. Most small and mid-size organisations need
+only a handful.</p></div>
+        <div><h4>How to fix</h4><p>Review each member with its owner. Remove people who do not need domain-wide rights
+day to day and delegate narrower permissions instead. Give admins a separate admin
+account (for example adm-jsmith) used only for admin work. Keep Enterprise Admins and
+Schema Admins empty except during planned changes.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Scope</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">Domain admin groups</td>
+              <td>9 enabled accounts have domain admin rights (limit 5): adm-afischer, adm-arivera, adm-dflores, adm-knovak, adm-rpatel, adm-tlarsen, adm-wchen, Administrator, svc_sharepoint.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (1)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-too-many-admins">Copy</button>
+          </div>
+          <pre id="ps-too-many-admins">Get-ADGroupMember -Identity &#39;Domain Admins&#39; -Recursive | Select-Object Name,SamAccountName,objectClass
+Get-ADGroupMember -Identity &#39;Enterprise Admins&#39; -Recursive | Select-Object Name,SamAccountName,objectClass
+Get-ADGroupMember -Identity &#39;Administrators&#39; -Recursive | Select-Object Name,SamAccountName,objectClass
+Get-ADGroupMember -Identity &#39;Schema Admins&#39; -Recursive | Select-Object Name,SamAccountName,objectClass</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check medium" id="disabled-privileged">
+      <div class="head">
+        <span class="badge medium">Medium</span>
+        <h3>Disabled accounts still in privileged groups</h3>
+        <span class="count">1 affected</span>
+        <span class="cis">CIS v8 6.2 &middot; Establish an Access Revoking Process</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>A disabled account cannot sign in, but if anyone re-enables it (by mistake, or an
+attacker with account-operator rights) it comes back with full admin rights and no
+review. It also means the offboarding process removed the login but not the access.</p></div>
+        <div><h4>How to fix</h4><p>Remove the account from every privileged group. Add &#34;remove group memberships&#34; to the
+offboarding checklist so it happens when the account is disabled.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge medium">Medium</span></td>
+              <td class="acct">adm-gwright</td>
+              <td>Disabled, but still a member of Domain Admins, Enterprise Admins.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (1)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-disabled-privileged">Copy</button>
+          </div>
+          <pre id="ps-disabled-privileged">Remove-ADGroupMember -Identity &#39;Domain Admins&#39; -Members &#39;adm-gwright&#39; -WhatIf
+Remove-ADGroupMember -Identity &#39;Enterprise Admins&#39; -Members &#39;adm-gwright&#39; -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+    <article class="card check low" id="password-too-old">
+      <div class="head">
+        <span class="badge low">Low</span>
+        <h3>Passwords older than the policy allows</h3>
+        <span class="count">24 affected</span>
+        <span class="cis">CIS v8 5.2 &middot; Use Unique Passwords</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>These passwords have not changed within the configured maximum age. The longer a
+password lives, the more chances it has to be reused elsewhere, phished or cracked from
+an old breach. (Privileged accounts are reported separately with a stricter limit.)</p></div>
+        <div><h4>How to fix</h4><p>Require a password change at next logon. Check that the domain or fine-grained password
+policy actually enforces the maximum age you expect, and look for accounts exempted
+from it.</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">Account</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">crobinson</td>
+              <td>Password last set 2023-01-16 (1419 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">frontdesk</td>
+              <td>Password last set 2024-12-31 (704 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">frontdesk2</td>
+              <td>Password last set 2025-06-27 (526 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">jclark</td>
+              <td>Password last set 2023-03-30 (1346 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">jobrien</td>
+              <td>Password last set 2024-05-04 (945 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">jthompson</td>
+              <td>Password last set 2024-01-15 (1055 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">jwilson</td>
+              <td>Password last set 2023-09-03 (1189 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">khall</td>
+              <td>Password last set 2023-08-12 (1211 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">kiosk-lobby</td>
+              <td>Password last set 2025-05-31 (553 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">krivera</td>
+              <td>Password last set 2024-12-02 (733 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">krobinson</td>
+              <td>Password last set 2025-10-15 (416 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">lwright</td>
+              <td>Password last set 2023-03-15 (1361 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">mrivera2</td>
+              <td>Password last set 2024-11-26 (739 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">pbaker</td>
+              <td>Password last set 2024-09-08 (818 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">scanner</td>
+              <td>Password last set 2025-01-15 (689 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">svc_oldcrm</td>
+              <td>Password last set 2021-10-18 (1874 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">svc_scan2mail</td>
+              <td>Password last set 2024-02-03 (1036 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">svc_sql</td>
+              <td>Password last set 2022-10-03 (1524 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">svc_web</td>
+              <td>Password last set 2024-12-23 (712 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">temp01</td>
+              <td>Password last set 2025-08-25 (467 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">test</td>
+              <td>Password last set 2025-04-12 (602 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">test.user</td>
+              <td>Password last set 2024-12-17 (718 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">training</td>
+              <td>Password last set 2024-08-31 (826 days ago, limit 365).</td>
+            </tr>
+            <tr>
+              <td><span class="badge low">Low</span></td>
+              <td class="acct">wyoung</td>
+              <td>Password last set 2025-11-01 (399 days ago, limit 365).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="ps">
+        <summary>PowerShell fix steps (24)</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-password-too-old">Copy</button>
+          </div>
+          <pre id="ps-password-too-old">Set-ADUser -Identity &#39;crobinson&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;frontdesk&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;frontdesk2&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;jclark&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;jobrien&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;jthompson&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;jwilson&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;khall&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;kiosk-lobby&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;krivera&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;krobinson&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;lwright&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;mrivera2&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;pbaker&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;scanner&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_oldcrm&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_scan2mail&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_sql&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;svc_web&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;temp01&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;test&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;test.user&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;training&#39; -ChangePasswordAtLogon $true -WhatIf
+Set-ADUser -Identity &#39;wyoung&#39; -ChangePasswordAtLogon $true -WhatIf</pre>
+        </div>
+      </details>
+    </article>
+  </section>
+
+  <section aria-labelledby="coverage-h">
+    <h2 id="coverage-h">Check coverage</h2>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">Passed (0)</h3>
+<p class="muted" style="margin:0">None.</p>      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">Not run (0)</h3>
+<p class="muted" style="margin:0">All checks ran.</p>      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 8px;font-size:15px">Inputs</h3>
+      <ul class="plain"><li>AD export: <code>ad_users.csv</code></li><li>HR roster: <code>hr_roster.csv</code></li><li>Entra ID export: <code>entra_mfa.csv</code></li></ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Generated from directory exports; no live connection to Active Directory or Entra ID was made.
+    Passwords found in Description fields are redacted. Severity mappings follow CIS Critical Security Controls v8.
+    LastLogonDate can lag the true last logon by up to about 14 days.
+  </div>
+</footer>
+<script>
+  document.querySelectorAll("button.copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = document.getElementById(btn.dataset.target).textContent;
+      function done() { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand("copy"); document.body.removeChild(ta); done();
+      }
+    });
+  });
+</script>
+</body>
+</html>

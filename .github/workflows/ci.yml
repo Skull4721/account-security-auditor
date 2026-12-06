@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Lint and test (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pip install -e .
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Tests with coverage
+        run: pytest --cov --cov-report=term-missing --cov-fail-under=85
+      - name: End-to-end demo
+        run: |
+          asa sample --out-dir "$RUNNER_TEMP/demo"
+          asa audit --ad "$RUNNER_TEMP/demo/ad_users.csv" --hr "$RUNNER_TEMP/demo/hr_roster.csv" \
+            --entra "$RUNNER_TEMP/demo/entra_mfa.csv" --out "$RUNNER_TEMP/demo/report.html" \
+            --json "$RUNNER_TEMP/demo/findings.json" --fail-on never
+
+  powershell:
+    name: Analyse export scripts (PowerShell)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Parse and run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $failed = $false
+          foreach ($file in Get-ChildItem -Path scripts -Filter *.ps1) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors) { $errors | Format-List | Out-String | Write-Host; $failed = $true }
+          }
+          $results = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error, Warning
+          $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          if ($results | Where-Object Severity -eq 'Error') { $failed = $true }
+          if ($failed) { exit 1 }

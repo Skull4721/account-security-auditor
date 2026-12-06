@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Account Security Audit &middot; {{ result.as_of.isoformat() }}</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1d2433; --muted: #5b6475; --line: #e3e6eb;
+    --critical: #b42318; --critical-bg: #fde8e7;
+    --high: #c2410c; --high-bg: #ffedd5;
+    --medium: #a16207; --medium-bg: #fef6d8;
+    --low: #475569; --low-bg: #eef1f5;
+    --ok: #15803d; --ok-bg: #e7f6ec;
+    --accent: #1f4e8c;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; }
+  header.top { background: #17233a; color: #fff; padding: 28px 0 24px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top h1 { margin: 0 0 4px; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+  header.top .meta { color: #b9c3d6; font-size: 14px; }
+  header.top .meta span + span::before { content: "\00b7"; margin: 0 8px; }
+  main { padding: 28px 0 48px; }
+  h2 { font-size: 19px; margin: 32px 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
+  .summary { display: grid; grid-template-columns: 230px 1fr; gap: 20px; }
+  .score { align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .ring { --pct: 0; --col: var(--ok); width: 148px; height: 148px; border-radius: 50%;
+          background: conic-gradient(var(--col) calc(var(--pct) * 1%), #e8ebf0 0);
+          display: grid; place-items: center; }
+  .ring > div { width: 118px; height: 118px; border-radius: 50%; background: var(--card);
+                display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring b { font-size: 40px; line-height: 1; }
+  .ring small { color: var(--muted); font-size: 12px; }
+  .rating { margin-top: 12px; font-weight: 650; font-size: 16px; }
+  .score p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { border-radius: 8px; padding: 12px 14px; border: 1px solid var(--line); }
+  .tile b { display: block; font-size: 28px; line-height: 1.1; }
+  .tile span { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .tile.critical { background: var(--critical-bg); color: var(--critical); border-color: #f6c6c2; }
+  .tile.high { background: var(--high-bg); color: var(--high); border-color: #fbd3ac; }
+  .tile.medium { background: var(--medium-bg); color: var(--medium); border-color: #f3e2a6; }
+  .tile.low { background: var(--low-bg); color: var(--low); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0 4px; color: var(--muted); font-size: 14px; }
+  .stats b { color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+       font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #fafbfc;
+       position: sticky; top: 0; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td code, .acct { font-family: var(--mono); font-size: 13px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+           padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.critical { background: var(--critical); color: #fff; }
+  .badge.high { background: var(--high); color: #fff; }
+  .badge.medium { background: var(--medium-bg); color: var(--medium); border: 1px solid #ecd58a; }
+  .badge.low { background: var(--low-bg); color: var(--low); border: 1px solid #d5dbe4; }
+  .cis { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+  .check { margin-top: 16px; padding: 0; overflow: hidden; border-left: 4px solid var(--low); }
+  .check.critical { border-left-color: var(--critical); }
+  .check.high { border-left-color: var(--high); }
+  .check.medium { border-left-color: #d4a72c; }
+  .check > .head { padding: 16px 22px 4px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .check > .head h3 { margin: 0; font-size: 17px; flex: 1 1 auto; }
+  .check > .head .count { color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .explain { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 8px 22px 14px; }
+  .explain h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .explain p { margin: 0; font-size: 14px; }
+  .affected { max-height: 340px; overflow: auto; border-top: 1px solid var(--line); }
+  details.ps { border-top: 1px solid var(--line); background: #fbfcfd; }
+  details.ps summary { cursor: pointer; padding: 10px 22px; font-weight: 600; font-size: 14px; color: var(--accent); }
+  details.ps .body { padding: 0 22px 16px; }
+  details.ps .note { font-size: 13px; color: var(--muted); margin: 0; }
+  pre { margin: 0; background: #111827; color: #e5e7eb; padding: 12px 14px; border-radius: 8px; overflow: auto;
+        font: 12.5px/1.5 var(--mono); max-height: 260px; white-space: pre; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+  .copy { flex: none; font: inherit; font-size: 12px; border: 1px solid var(--line); background: #fff;
+          border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  .copy:hover { border-color: var(--accent); color: var(--accent); }
+  ul.plain { margin: 0; padding-left: 18px; }
+  ul.plain li { margin: 2px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .muted { color: var(--muted); }
+  .ok { color: var(--ok); font-weight: 600; }
+  footer { color: var(--muted); font-size: 13px; padding: 24px 0 40px; border-top: 1px solid var(--line); }
+  @media (max-width: 820px) {
+    .summary, .explain, .two { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media print {
+    body { background: #fff; }
+    header.top { background: #fff; color: var(--ink); border-bottom: 2px solid var(--ink); }
+    header.top .meta { color: var(--muted); }
+    .affected, pre { max-height: none; overflow: visible; }
+    details.ps:not([open]) { display: none; }
+    .copy { display: none; }
+    .check { break-inside: avoid-page; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Account Security Audit</h1>
+    <div class="meta">
+      <span>As of {{ result.as_of.strftime("%B") }} {{ result.as_of.day }}, {{ result.as_of.year }}</span>
+      {% if generated_at %}<span>Generated {{ generated_at }}</span>{% endif %}
+      <span>account-security-auditor v{{ version }}</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="summary-h">
+    <h2 id="summary-h" style="margin-top:0">Executive summary</h2>
+    <div class="summary">
+      {% set col = {"Severe": "var(--critical)", "High": "var(--high)", "Moderate": "#d4a72c", "Low": "var(--ok)"}[result.risk_rating] %}
+      <div class="card score">
+        <div class="ring" style="--pct: {{ result.risk_score }}; --col: {{ col }}" role="img"
+             aria-label="Risk score {{ result.risk_score }} out of 100">
+          <div><b>{{ result.risk_score }}</b><small>of 100</small></div>
+        </div>
+        <div class="rating" style="color: {{ col }}">{{ result.risk_rating }} risk</div>
+        <p>Higher is worse</p>
+      </div>
+      <div class="card">
+        <div class="tiles">
+          {% for sev in severities %}
+          <div class="tile {{ sev.name|lower }}"><b>{{ counts[sev] }}</b><span>{{ sev.label }}</span></div>
+          {% endfor %}
+        </div>
+        <div class="stats">
+          <div><b>{{ result.account_count }}</b> AD accounts reviewed ({{ result.enabled_count }} enabled)</div>
+          {% if result.entra_count is not none %}<div><b>{{ result.entra_count }}</b> Entra ID users</div>{% endif %}
+          {% if result.hr_count is not none %}<div><b>{{ result.hr_count }}</b> HR roster entries</div>{% endif %}
+          <div><b>{{ summaries|length }}</b> of {{ result.checks|length - result.skipped_checks|length }} checks found issues</div>
+        </div>
+        {% if summaries %}
+        <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Fix in this order</h4>
+        <table>
+          <thead><tr><th>Severity</th><th>Issue</th><th style="text-align:right">Affected</th><th>CIS v8</th></tr></thead>
+          <tbody>
+          {% for s in summaries %}
+            <tr>
+              <td><span class="badge {{ s.severity.name|lower }}">{{ s.severity.label }}</span></td>
+              <td><a href="#{{ s.info.id }}">{{ s.info.title }}</a></td>
+              <td class="num">{{ s.count }}</td>
+              <td><span class="cis" title="{{ s.info.cis.title }}">{{ s.info.cis.id }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="ok">No issues found by the checks that ran.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if summaries %}
+  <section aria-labelledby="findings-h">
+    <h2 id="findings-h">Findings</h2>
+    {% for s in summaries %}
+    <article class="card check {{ s.severity.name|lower }}" id="{{ s.info.id }}">
+      <div class="head">
+        <span class="badge {{ s.severity.name|lower }}">{{ s.severity.label }}</span>
+        <h3>{{ s.info.title }}</h3>
+        <span class="count">{{ s.count }} affected</span>
+        <span class="cis">CIS v8 {{ s.info.cis.id }} &middot; {{ s.info.cis.title }}</span>
+      </div>
+      <div class="explain">
+        <div><h4>Why it matters</h4><p>{{ s.info.explanation }}</p></div>
+        <div><h4>How to fix</h4><p>{{ s.info.fix }}</p></div>
+      </div>
+      <div class="affected">
+        <table>
+          <thead><tr><th style="width:110px">Severity</th><th style="width:240px">{{ "Account" if s.findings[0].subject != "Domain admin groups" else "Scope" }}</th><th>Detail</th></tr></thead>
+          <tbody>
+          {% for f in s.findings %}
+            <tr>
+              <td><span class="badge {{ f.severity.name|lower }}">{{ f.severity.label }}</span></td>
+              <td class="acct">{{ f.subject }}</td>
+              <td>{{ f.detail }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if s.commands %}
+      <details class="ps">
+        <summary>PowerShell fix steps ({{ s.count }})</summary>
+        <div class="body">
+          <div class="toolbar">
+            <p class="note">Review before running. This tool never runs anything. Commands that change AD include <code>-WhatIf</code>; remove it to apply.</p>
+            <button class="copy" type="button" data-target="ps-{{ s.info.id }}">Copy</button>
+          </div>
+          <pre id="ps-{{ s.info.id }}">{{ s.commands }}</pre>
+        </div>
+      </details>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="coverage-h">
+    <h2 id="coverage-h">Check coverage</h2>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">Passed ({{ passed|length }})</h3>
+        {% if passed %}
+        <ul class="plain">
+          {% for info in passed %}<li><span class="ok">&#10003;</span> {{ info.title }} <span class="cis">{{ info.cis.id }}</span></li>{% endfor %}
+        </ul>
+        {% else %}<p class="muted" style="margin:0">None.</p>{% endif %}
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">Not run ({{ result.skipped_checks|length }})</h3>
+        {% if result.skipped_checks %}
+        <ul class="plain">
+          {% for cid, reason in result.skipped_checks.items() %}<li>{{ result.checks[cid].title }}: <span class="muted">{{ reason }}</span></li>{% endfor %}
+        </ul>
+        {% else %}<p class="muted" style="margin:0">All checks ran.</p>{% endif %}
+      </div>
+    </div>
+    {% if inputs %}
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 8px;font-size:15px">Inputs</h3>
+      <ul class="plain">{% for label, name in inputs.items() %}<li>{{ label }}: <code>{{ name }}</code></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if result.warnings %}
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 8px;font-size:15px">Input warnings ({{ result.warnings|length }})</h3>
+      <ul class="plain">{% for w in result.warnings[:50] %}<li>{{ w }}</li>{% endfor %}</ul>
+      {% if result.warnings|length > 50 %}<p class="muted">&hellip; and {{ result.warnings|length - 50 }} more (see the JSON output).</p>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Generated from directory exports; no live connection to Active Directory or Entra ID was made.
+    Passwords found in Description fields are redacted. Severity mappings follow CIS Critical Security Controls v8.
+    LastLogonDate can lag the true last logon by up to about 14 days.
+  </div>
+</footer>
+<script>
+  document.querySelectorAll("button.copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = document.getElementById(btn.dataset.target).textContent;
+      function done() { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand("copy"); document.body.removeChild(ta); done();
+      }
+    });
+  });
+</script>
+</body>
+</html>

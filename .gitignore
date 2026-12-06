@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Real exports contain account data. Keep them out of git; only generated samples are committed.
+*.csv
+!samples/*.csv
+!docs/sample-findings.csv
+report.html
+reports/
