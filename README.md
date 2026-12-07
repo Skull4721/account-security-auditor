@@ -265,6 +265,24 @@ and 3.12). Every date-sensitive test uses a fixed "today". Coverage includes:
 CI (GitHub Actions) runs ruff, the tests with an 85% coverage floor, an end-to-end demo run, and parses
 both PowerShell scripts and runs PSScriptAnalyzer on them.
 
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Language | Python 3.11+, PowerShell |
+| CLI | Typer |
+| Reports | Jinja2 (HTML), CSV, JSON |
+| Data sources | Active Directory and Entra ID exports (PowerShell scripts included) |
+| Quality | pytest + pytest-cov, Ruff, PSScriptAnalyzer |
+| CI | GitHub Actions |
+
+## What CI checks
+
+Every push and pull request runs [GitHub Actions](.github/workflows/ci.yml):
+
+- **Lint and test (Python 3.12)**: Ruff lint; Ruff format; Tests with coverage; End-to-end demo
+- **Analyse export scripts (PowerShell)**: Parse and run PSScriptAnalyzer
+
 ## Design decisions and trade-offs
 
 - **Exports, not live queries.** Working from CSVs means the tool needs no credentials, runs on any OS,
@@ -293,9 +311,8 @@ both PowerShell scripts and runs PSScriptAnalyzer on them.
 
 ## Limitations
 
-- The PowerShell export scripts could not be run in the environment this was built in (no AD or PowerShell
-  available). They were written against Microsoft's documented cmdlets and are parsed and linted in CI, but
-  have not been run against a live domain.
+- The PowerShell export scripts have not been run against a live domain. They use Microsoft's documented
+  cmdlets, and CI parses them and runs PSScriptAnalyzer on every push (passing).
 - `LastLogonDate` comes from `lastLogonTimestamp`, which replicates with a lag of up to about 14 days by
   design. It is fine for 90-day staleness but not for exact last-use times.
 - `Get-ADUser` returns users only. Unconstrained delegation on computer accounts (the more common case) and
