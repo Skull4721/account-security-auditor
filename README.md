@@ -2,10 +2,7 @@
 
 [![CI](https://github.com/Skull4721/account-security-auditor/actions/workflows/ci.yml/badge.svg)](https://github.com/Skull4721/account-security-auditor/actions/workflows/ci.yml)
 
-A command-line tool that reviews user accounts exported from **Active Directory** and **Microsoft Entra ID**
-and writes a prioritised, plain-English risk report with fix steps. It is the identity-hygiene review that
-sysadmins do before an audit, after a breach scare, or every quarter because nobody remembers who
-`frontdesk2` belongs to.
+A read-only command-line tool that audits account exports from **Active Directory** and **Microsoft Entra ID**. Reports identify account risks, prioritize findings and include remediation guidance.
 
 ```text
 asa audit --ad users.csv --hr roster.csv --entra mfa.csv --out report.html
@@ -13,14 +10,9 @@ asa audit --ad users.csv --hr roster.csv --entra mfa.csv --out report.html
 
 ![Executive summary of the HTML report](docs/report-summary.png)
 
-## The problem
+## Audit scope
 
-Directories collect risk quietly. People leave and their accounts stay enabled. A service account set up
-in 2019 still has the password someone typed into its Description field. Seven people are Domain Admins
-because it was easier than delegating. None of this shows up until an auditor or an attacker finds it.
-
-Commercial tools that find these issues are expensive, and one-off PowerShell scripts give a wall of
-output with no priority and no explanation. This tool sits in between:
+The audit covers identity hygiene risks such as dormant accounts, unnecessary privileged memberships and weak account settings. Features include:
 
 - **Read-only.** It works from CSV exports. It never connects to AD or Entra ID and never changes anything.
 - **Prioritised.** Every finding has a severity, a 0-100 risk score summarises the whole domain, and the
@@ -56,9 +48,7 @@ output with no priority and no explanation. This tool sits in between:
 "Privileged" means a member (direct or nested) of Domain Admins, Enterprise Admins, Administrators,
 Schema Admins, Account Operators or Backup Operators. The group list is configurable.
 
-Safeguard IDs and titles were checked against the CIS Controls v8 documentation. The mapping of each
-check to a safeguard is my judgement of the closest fit; CIS does not publish an official mapping for
-these checks. Note that CIS 5.3 suggests 45 days for dormant accounts; this tool defaults to 90 to match
+Safeguard IDs and titles were checked against the CIS Controls v8 documentation. The safeguard mapping reflects the closest applicable controls; it is not an official CIS mapping for these checks. Note that CIS 5.3 suggests 45 days for dormant accounts; this tool defaults to 90 to match
 common practice and lets you change it (`--stale-days 45`).
 
 `asa checks` prints the same list from the code.
@@ -73,7 +63,7 @@ A full example report generated from the demo data is in [`docs/sample-report.ht
 (download it and open it in a browser), with matching [`JSON`](docs/sample-findings.json) and
 [`CSV`](docs/sample-findings.csv) output.
 
-## Quick start (demo in under 5 minutes)
+## Quick start
 
 The demo uses a generated domain of about 300 invented users with problems planted in it, so every check fires.
 
@@ -328,7 +318,7 @@ Every push and pull request runs [GitHub Actions](.github/workflows/ci.yml):
 - Entra checks use the MFA registration report, not Conditional Access. A user can have MFA registered
   while a policy still lets them sign in without it, and the reverse.
 
-## Ideas for later
+## Roadmap
 
 - Read exports directly from Microsoft Graph and an LDAP bind, with an option to keep the CSV workflow.
 - Compare two audits and show what was fixed, what is new, and how the score moved.
